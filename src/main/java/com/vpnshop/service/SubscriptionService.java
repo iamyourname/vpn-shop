@@ -12,7 +12,7 @@ import java.util.UUID;
 
 @Service
 public class SubscriptionService {
-    private final SubscriptionRepository subRepo;
+    public final SubscriptionRepository subRepo;
 
     public SubscriptionService(SubscriptionRepository subRepo) {
         this.subRepo = subRepo;

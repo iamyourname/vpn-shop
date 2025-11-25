@@ -8,7 +8,6 @@ import com.vpnshop.security.JwtUtil;
 import com.vpnshop.service.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.Optional;
 
 @RestController
@@ -20,18 +19,16 @@ public class SubscriptionController {
     private final SubscriptionService subscriptionService;
     private final OpenVpnService openVpnService;
     private final PaymentService paymentService;
-    private final SubscriptionRepository subscriptionRepository;
 
     public SubscriptionController(JwtUtil jwtUtil, UserRepository userRepo, PlanRepository planRepo,
                                   SubscriptionService subscriptionService, OpenVpnService openVpnService,
-                                  PaymentService paymentService, SubscriptionRepository subscriptionRepository) {
+                                  PaymentService paymentService) {
         this.jwtUtil = jwtUtil;
         this.userRepo = userRepo;
         this.planRepo = planRepo;
         this.subscriptionService = subscriptionService;
         this.openVpnService = openVpnService;
         this.paymentService = paymentService;
-        this.subscriptionRepository = subscriptionRepository;
     }
 
     @PostMapping("/create/{planId}")
@@ -42,7 +39,9 @@ public class SubscriptionController {
         User user = userRepo.findByEmail(email).orElseThrow();
         Plan plan = planRepo.findById(planId).orElseThrow();
 
+        // Создать платёжную сессию у провайдера (заглушка)
         String paymentSession = paymentService.createPaymentSession(user.getEmail(), plan.getName(), plan.getPrice().doubleValue());
+        // В реале: вернуть URL для оплаты. Сейчас — имитируем успешную оплату и создаём подписку.
         boolean paid = paymentService.verifyPayment(paymentSession);
 
         if (paid) {
@@ -59,13 +58,13 @@ public class SubscriptionController {
         String token = auth.replace("Bearer ", "");
         String email = jwtUtil.getSubject(token);
         User user = userRepo.findByEmail(email).orElseThrow();
-        Optional<Subscription> opt = subscriptionRepository.findById(id);
+        Optional<Subscription> opt = subscriptionService.subRepo.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         Subscription s = opt.get();
         if (!s.getUser().getId().equals(user.getId())) return ResponseEntity.status(403).build();
         String ovpn = openVpnService.generateClientOvpn("vpn.example.com", s.getClientToken());
         return ResponseEntity.ok()
-                .header("Content-Disposition", "attachment; filename="client.ovpn"")
+                .header("Content-Disposition", "attachment; filename=\"client.ovpn\"")
                 .body(ovpn);
     }
 }
